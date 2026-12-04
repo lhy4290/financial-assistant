@@ -12,7 +12,7 @@ The project is still at the planning stage. There is no build system, package ma
 - `AI理財助手_設計架構.md`: design process and per-module implementation. It covers a 10-stage design process and 11 modules, each written as goal → UI → content rules → states → technical implementation → acceptance criteria. It also has the copy rules, visual system, AI evaluation set, data maintenance, usability testing and the launch checklist.
 
 - `index.html`: the single-file prototype (Phase 0). Plain HTML/CSS/JS opened directly in a browser: mock AI answers from keyword matching, a daily quota in localStorage (free 5, paid 30), plan switching and the enterprise code `DEMO2026` simulated, and a 「雛形測試工具」 section in the 我的 tab. Keep it to one file with no build step unless asked otherwise. 架構 §15 maps each prototype feature to the planned production version, so update that table when the prototype changes.
-- `功能分解圖.html`: a functional decomposition diagram in the style taught in the 系統分析與設計 (Systems Analysis and Design) course this project is for. It is a numbered hierarchy (0 → 1.0 → 1.1) of plain monochrome boxes joined by lines. Each box holds only a short verb + noun label (e.g. 輸入每月金額), and the only other text is a single ＊ footnote marking paid features. Don't add descriptions, tags or tables to it. Keep it in sync with 架構 §6.
+- `image/fdd.png`: the functional decomposition diagram (功能分解圖). Its HTML source was deleted from the repo on purpose; it can be restored from git history (commit 9b204e5) if the diagram needs to change. It is in the style taught in the 系統分析與設計 (Systems Analysis and Design) course this project is for. It is a numbered hierarchy (0 → 1.0 → 1.1) of plain monochrome boxes joined by lines. Each box holds only a short verb + noun label (e.g. 輸入每月金額), and the only other text is a single ＊ footnote marking paid features. Don't add descriptions, tags or tables to it. Keep it in sync with 架構 §6.
 
 To check the prototype's script after editing, extract the `<script>` block and run `node --check` on it.
 
@@ -20,7 +20,7 @@ To check the prototype's script after editing, extract the `<script>` block and 
 
 - Write all user-facing content and docs in Traditional Chinese (zh-Hant-TW), in a plain style a reader without finance background can follow.
 - The design doc cites the architecture doc by section number (for example 架構文件 9.3 for the AI pipeline, 10.2 for the tech stack, 13.2 for metrics). If you renumber or move a section in one doc, update the references in the other. Also update the table of contents and its anchor links.
-- Any feature you add has to appear in both docs: the feature tree / free-vs-paid table in 架構, and a module section in the same format in 設計架構. Also add it to `功能分解圖.html` as one short verb + noun box.
+- Any feature you add has to appear in both docs: the feature tree / free-vs-paid table in 架構, and a module section in the same format in 設計架構. Also add it to the functional decomposition diagram as one short verb + noun box.
 - Prefer adding content inside existing sections over adding new numbered sections, so cross-references stay valid.
 
 ## Neutrality rules (apply to every UI string, doc example and AI prompt)
