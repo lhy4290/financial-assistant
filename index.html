@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI 理財助手（系統雛形）</title>
+<style>
+  /* ---------- 色彩 token：免費版藍、付費版紫（只代表方案，不用在任何工具上） ---------- */
+  :root {
+    --bg: #f5f6f8; --card: #fff; --ink: #1d2430; --muted: #5d6575; --line: #e3e6eb;
+    --free: #2f5d8a; --free-soft: #e8eff6;
+    --pro: #5b3fa0;  --pro-soft: #efeaf8; --pro-line: #d8cff0;
+    --brand: var(--free); --brand-soft: var(--free-soft);
+    --ok: #276b4e; --ok-soft: #e6f3ec;
+    --warn: #7a4f0f; --warn-soft: #fcf3e2; --r: 14px;
+  }
+  body.paid { --brand: var(--pro); --brand-soft: var(--pro-soft); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.6;
+    font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  button { font: inherit; cursor: pointer; color: inherit; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.s { width: 15px; height: 15px; }
+
+  .app { max-width: 480px; margin: 0 auto; min-height: 100dvh; padding: 0 14px 96px; }
+
+  /* 頁首：方案顏色條 */
+  header.top { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 14px 0 10px; border-bottom: 3px solid var(--brand); transition: border-color .2s; }
+  header.top h1 { font-size: 20px; margin: 0; }
+  .head-r { display: flex; gap: 6px; align-items: center; }
+  .plan-pill { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--brand); color: #fff; }
+  .ai-flag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; background: #fff; min-height: 32px; position: relative; }
+  .ai-flag::after { content: ""; position: absolute; inset: -6px 0; }
+
+  .view { display: none; } .view.active { display: block; }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-top: 14px; }
+  .h-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  h2 { font-size: 17px; margin: 0; }
+  .label { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .small { font-size: 13px; color: var(--muted); }
+
+  /* 通用：點標題展開 */
+  .tog { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; border: none; background: none;
+    padding: 8px 0; text-align: left; }
+  .tog .chev { margin-left: auto; color: var(--muted); transition: transform .2s ease-out; }
+  .tog[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .link { border: none; background: none; color: var(--brand); padding: 0 4px; font-size: 13px; min-height: 44px; text-decoration: underline; }
+
+  /* 金額 */
+  .amount-row { display: flex; align-items: center; gap: 8px; }
+  .amount-row input { flex: 1; min-width: 0; font-size: 26px; font-weight: 700; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; font-size: 14px; min-height: 44px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; }
+  .chip:hover { border-color: var(--brand); color: var(--brand); }
+  .hint { margin-top: 8px; font-size: 13px; color: var(--brand); }
+
+  /* 分段切換 */
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fff; }
+  .seg button { border: none; background: #fff; padding: 4px 14px; font-size: 13px; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
+  .seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  .seg.wide { display: flex; } .seg.wide button { flex: 1; justify-content: center; }
+
+  /* 方案：只顯示名稱與狀態，點開才看五個欄位（五張完全同樣式） */
+  .plan { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; margin-bottom: 8px; background: #fff; }
+  .plan.locked { background: #fafafa; }
+  .plan.locked .pname, .plan.locked dd { color: #6b7280; }  /* 降低對比但仍 ≥ 4.5:1 */
+  .pname { font-size: 16px; font-weight: 700; }
+  .tags { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+  .tags + .chev { margin-left: 0; }
+  .status { font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .status.can { background: var(--ok-soft); color: var(--ok); }
+  .status.cannot { background: #eef0f3; color: var(--muted); }
+  .status.stale { background: var(--warn-soft); color: var(--warn); }
+  .plan-body { padding-bottom: 12px; }
+  .intro { font-size: 13px; background: #f3f5f8; border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; }
+  dl { margin: 0; display: grid; grid-template-columns: 118px 1fr; gap: 6px 8px; font-size: 14px; }
+  dt { color: var(--muted); display: flex; align-items: flex-start; gap: 4px; }
+  dd { margin: 0; }
+  .q { border: 1px solid var(--line); background: #fff; color: var(--brand); border-radius: 50%;
+    width: 22px; height: 22px; font-size: 12px; line-height: 20px; padding: 0; flex: none; position: relative; }
+  .q::after { content: ""; position: absolute; inset: -11px; }  /* 觸控範圍 44×44 */
+  .src { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; font-size: 13px; min-width: 640px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; }
+  th:first-child, td:first-child { position: sticky; left: 0; background: #f8f9fb; min-width: 96px; }
+  thead th { background: #f3f5f8; }
+  td.locked { color: #6b7280; }
+
+  /* 階梯 */
+  .ladder { list-style: none; margin: 0; padding: 0; }
+  .ladder li { position: relative; padding: 0 0 4px 22px; border-left: 2px solid var(--line); margin-left: 8px; }
+  .ladder li::before { content: ""; position: absolute; left: -8px; top: 17px; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--line); }
+  .ladder li.reached { border-left-color: var(--ok); }
+  .ladder li.reached::before { background: var(--ok); border-color: var(--ok); }
+  .ladder li.next::before { border-color: var(--brand); border-width: 3px; }
+  .lv-txt { display: flex; flex-direction: column; }
+  .lv-txt b { font-weight: 600; }
+  .gap { font-size: 13px; color: var(--brand); }
+  .more { font-size: 13px; background: #f6f7f9; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .here { font-size: 12px; background: var(--ok); color: #fff; border-radius: 999px; padding: 1px 8px; margin-left: 6px; font-weight: 400; }
+
+  .entry { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; min-height: 56px;
+    background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 12px 16px; margin-top: 14px; font-weight: 700; }
+  .entry .chev { margin-left: auto; transform: rotate(-90deg); color: var(--muted); }
+
+  /* 風險提醒：三項短句永遠看得到，說明點開才出現 */
+  .risk { background: var(--warn-soft); border: 1px solid #f0dcb5; color: var(--warn); border-radius: 10px; padding: 8px 10px 0; font-size: 13px; margin-top: 12px; }
+  .risk-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .rk { background: #fff8ec; border: 1px solid #f0dcb5; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+  .rk:first-of-type { font-weight: 700; }
+  .risk .link { color: var(--warn); font-size: 12px; }
+  .risk ul { margin: 0 0 8px; padding-left: 18px; }
+
+  /* AI */
+  .ai-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  .tier { font-weight: 700; color: var(--brand); }
+  .last1 { color: var(--warn); font-weight: 700; }
+  .chat { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+  .msg { padding: 10px 12px; border-radius: 12px; font-size: 14px; }
+  .msg.user { align-self: flex-end; background: var(--brand); color: #fff; max-width: 85%; white-space: pre-wrap; }
+  .msg.ai { background: #fff; border: 1px solid var(--line); }
+  .msg.ai.pro { border-color: var(--pro-line); }
+  .msg.sys { background: #f0f1f4; color: var(--muted); font-size: 13px; }
+  .msg p { margin: 0 0 6px; }
+  .msg h4 { margin: 8px 0 2px; font-size: 14px; }
+  .msg ul { margin: 2px 0; padding-left: 20px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 8px; border-top: 1px dashed #c4cfdb; padding-top: 6px; }
+  .ai-badge { background: #eef0f3; border-radius: 6px; padding: 0 6px; }
+  .fb { display: flex; gap: 6px; margin-top: 6px; }
+  .fb button { border: 1px solid var(--line); background: #fff; border-radius: 999px; font-size: 12px; padding: 2px 12px; min-height: 44px; }
+  .fb button[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .typing { color: var(--muted); font-size: 13px; }
+  .pro-tag { font-size: 12px; background: var(--pro); color: #fff; padding: 1px 6px; border-radius: 6px; display: inline-flex; align-items: center; gap: 3px; }
+  .ex-tag { font-size: 12px; background: var(--muted); color: #fff; padding: 1px 6px; border-radius: 6px; }
+
+  /* 拆解一句話：五個區塊都是可點開的標題 */
+  .blk { border: 1px solid var(--pro-line); border-radius: 10px; padding: 0 10px; margin-top: 8px; background: #fff; }
+  .blk .tog { min-height: 44px; font-weight: 700; padding: 6px 0; }
+  .blk-body { padding-bottom: 8px; }
+  .evid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+  @media (max-width: 380px) { .evid { grid-template-columns: 1fr; } }
+  .blk.lockd { background: var(--pro-soft); }
+  .blk.lockd .lk-h { display: flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; color: var(--pro); }
+  .blur { filter: blur(5px); user-select: none; pointer-events: none; padding-bottom: 8px; max-height: 64px; overflow: hidden; }
+  .check label { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; min-height: 36px; }
+  .check input { margin-top: 5px; width: 18px; height: 18px; }
+  .final { font-weight: 700; margin-top: 10px; }
+  .fraud { background: #fff4f0; border: 1px solid #f2cfc2; border-radius: 10px; padding: 8px 12px; margin-top: 8px; font-size: 13px; color: #6b3420; }
+  .fraud ul { margin: 4px 0; padding-left: 18px; }
+
+  /* 付費版預告：只露標題，內容藏起來 */
+  .teaser { background: var(--pro-soft); border: 1px solid var(--pro-line); border-radius: 12px; padding: 0 12px; margin-top: 12px; }
+  .teaser .tog { color: var(--pro); font-weight: 700; }
+  .unlock { background: var(--pro-soft); border: 1px solid var(--pro-line); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+  .unlock-t { display: flex; align-items: center; gap: 6px; color: var(--pro); font-weight: 700; }
+  .lock-list { list-style: none; margin: 0 0 10px; padding: 0; }
+  .lock-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--pro-line); font-size: 14px; color: var(--pro); }
+  .lock-list li:last-child { border-bottom: none; }
+  .lock-list .blur-txt { filter: blur(4px); user-select: none; color: var(--muted); font-size: 13px; margin-left: auto; }
+
+  .ask-row { display: flex; gap: 8px; position: sticky; bottom: 76px; background: var(--bg); padding: 8px 0; }
+  .ask-row textarea { flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; resize: none; height: 48px; }
+  .send { background: var(--brand); color: #fff; border: none; border-radius: 10px; padding: 0 16px; min-width: 64px; }
+  .send:disabled { background: #b8c2cc; cursor: not-allowed; }
+  .paywall { background: var(--pro-soft); border: 1px solid var(--pro-line); border-radius: 12px; padding: 10px 14px 0; font-size: 14px; margin-top: 10px; }
+  .paywall ul { padding-left: 18px; margin: 0 0 10px; }
+
+  /* 我的 */
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); gap: 10px; }
+  .row:last-child { border-bottom: none; }
+  .btn { border: 1px solid var(--brand); color: var(--brand); background: #fff; border-radius: 10px; padding: 8px 14px; font-size: 14px; min-height: 44px; }
+  .btn.solid { background: var(--brand); color: #fff; }
+  .btn.pro { background: var(--pro); border-color: var(--pro); color: #fff; }
+  .btn.wide { width: 100%; margin-top: 10px; }
+  .tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tier-card { border: 2px solid var(--free); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  .tier-card.p { border-color: var(--pro); }
+  .tier-h { background: var(--free); color: #fff; font-weight: 700; padding: 6px 10px; }
+  .tier-card.p .tier-h { background: var(--pro); }
+  .tier-card ul { list-style: none; margin: 0; padding: 6px 10px 10px; }
+  .tier-card li { display: flex; gap: 6px; align-items: flex-start; padding: 3px 0; }
+  .tier-card li svg { margin-top: 3px; }
+  .tier-card li.off { color: var(--muted); }
+  .code-row { display: flex; gap: 8px; }
+  .code-row input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 16px; min-height: 44px; }
+  .ok-msg { color: var(--ok); font-size: 13px; margin-top: 6px; }
+  .err-msg { color: var(--warn); font-size: 13px; margin-top: 6px; }
+  .demo { border-style: dashed; }
+  .acc-list > div { border-bottom: 1px solid var(--line); }
+  .acc-list > div:last-child { border-bottom: none; }
+  .acc-list ul { margin: 0 0 10px; padding-left: 18px; font-size: 14px; }
+  .acc-list p { margin: 0 0 10px; font-size: 14px; }
+  .foot { text-align: center; margin-top: 8px; }
+
+  /* 底部分頁 */
+  nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--line);
+    display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav.tabs .inner { display: flex; width: 100%; max-width: 480px; }
+  nav.tabs button { flex: 1; border: none; background: none; padding: 8px 0 10px; font-size: 13px; color: var(--muted); min-height: 60px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav.tabs button[aria-selected="true"] { color: var(--brand); font-weight: 700; }
+
+  /* 面板與首次說明 */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; z-index: 20; align-items: flex-end; justify-content: center; }
+  .overlay.open { display: flex; }
+  .sheet { background: #fff; width: 100%; max-width: 480px; border-radius: 18px 18px 0 0; padding: 18px 16px 24px; max-height: 82vh; overflow-y: auto; }
+  .sheet h3 { margin: 0 0 8px; padding-right: 40px; }
+  .sheet .close { float: right; border: none; background: none; font-size: 24px; color: var(--muted); line-height: 1; width: 44px; height: 44px; margin: -10px -10px 0 0; }
+  .sheet .part { margin: 8px 0; }
+  .sheet .part b { color: var(--brand); font-size: 13px; display: block; }
+  .center { align-items: center; padding: 16px; }
+  .center .sheet { border-radius: 18px; }
+  .onb ol { padding-left: 20px; }
+  .onb li { margin: 8px 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .view.active { animation: fade .18s ease-out; }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>AI 理財助手</h1>
+    <div class="head-r">
+      <button class="ai-flag" data-goto-disclose aria-label="部分內容由 AI 產生，查看說明">含 AI 內容</button>
+      <span class="plan-pill" id="planPill">免費版</span>
+    </div>
+  </header>
+
+  <!-- ============ 比較 ============ -->
+  <main id="view-compare" class="view active" role="tabpanel" aria-label="比較">
+    <section class="card">
+      <div class="h-row">
+        <h2>每月可以存多少？</h2>
+        <span class="label"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>只存在你的手機</span>
+      </div>
+      <div class="amount-row">
+        <span style="font-size:20px">NT$</span>
+        <input id="amount" type="text" inputmode="numeric" autocomplete="off" aria-label="每月扣掉必要開銷後，想存起來的金額">
+      </div>
+      <div class="chips">
+        <button class="chip" data-amt="500">500</button>
+        <button class="chip" data-amt="1000">1,000</button>
+        <button class="chip" data-amt="3000">3,000</button>
+        <button class="chip" data-amt="5000">5,000</button>
+      </div>
+      <div class="hint" id="amountHint"></div>
+    </section>
+
+    <section class="card">
+      <div class="h-row">
+        <h2>你現在能做的方案</h2>
+        <div class="seg" role="group" aria-label="顯示方式">
+          <button id="modeCard" aria-pressed="true">卡片</button>
+          <button id="modeTable" aria-pressed="false">表格</button>
+        </div>
+      </div>
+      <div class="h-row" style="margin-top:-4px">
+        <span class="label" id="canCount"></span>
+        <span class="label">順序固定・不排名・點名稱看細節</span>
+      </div>
+      <div id="plans"></div>
+      <div data-risk="compare"></div>
+    </section>
+
+    <section class="card">
+      <div class="h-row" style="margin-bottom:4px">
+        <h2>門檻階梯</h2>
+        <span class="label">越高不代表越適合你</span>
+      </div>
+      <ul class="ladder" id="ladder"></ul>
+    </section>
+
+    <button class="entry" id="toDecompose">聽到別人說……？
+      <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="foot"><button class="link" data-goto-disclose>中立原則與揭露</button></div>
+  </main>
+
+  <!-- ============ 問 AI ============ -->
+  <main id="view-ai" class="view" role="tabpanel" aria-label="問 AI">
+    <section class="card">
+      <div class="ai-meta">
+        <span class="tier" id="aiTier">免費版</span>
+        <span>今日剩餘 <b id="left">5</b> 次<span id="last1" class="last1"></span></span>
+      </div>
+      <div class="seg wide" role="group" aria-label="AI 模式">
+        <button id="mExplain" aria-pressed="true">白話解釋</button>
+        <button id="mDecompose" aria-pressed="false">拆解一句話<span id="modeLock"></span></button>
+      </div>
+      <div class="chips" id="presets"></div>
+      <div id="teaser"></div>
+    </section>
+
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div id="paywall"></div>
+
+    <div class="ask-row">
+      <textarea id="ask" rows="1" aria-label="輸入問題"></textarea>
+      <button class="send" id="send">送出</button>
+    </div>
+    <div data-risk="general"></div>
+    <div class="foot"><button class="link" data-goto-disclose>中立原則與揭露</button></div>
+  </main>
+
+  <!-- ============ 我的 ============ -->
+  <main id="view-me" class="view" role="tabpanel" aria-label="我的">
+    <section class="card">
+      <h2>我的方案</h2>
+      <div class="row"><span>目前方案</span><b id="mePlan">免費版</b></div>
+      <div class="row"><span>今日剩餘 AI 次數</span><b id="meLeft"></b></div>
+      <div class="row"><span>次數重置</span><span class="small">台灣時間 00:00</span></div>
+    </section>
+
+    <section class="card" id="plansCompare">
+      <h2 style="margin-bottom:10px">免費版與付費版</h2>
+      <div class="tiers" id="tiers"></div>
+      <button class="btn wide" id="togglePro"></button>
+      <button class="tog" data-tog aria-expanded="false"><span class="small">為什麼要收費？</span>
+        <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <p class="small" hidden style="margin:0 0 6px">越強的 AI 每次回答成本越高，付費是反映使用成本。比較、階梯、欄位解釋永遠免費。</p>
+    </section>
+
+    <section class="card" style="padding-top:4px;padding-bottom:4px">
+      <button class="tog" data-tog aria-expanded="false"><b>公司有員工福利方案？</b>
+        <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div hidden style="padding-bottom:12px">
+        <p class="small" style="margin:0 0 8px">公司看不到你問了什麼、輸入多少金額。</p>
+        <div class="code-row">
+          <input id="entCode" placeholder="公司代碼（雛形：DEMO2026）" aria-label="公司代碼">
+          <button class="btn" id="entBtn">驗證</button>
+        </div>
+        <div id="entMsg"></div>
+      </div>
+    </section>
+
+    <section class="card" id="disclosure">
+      <h2>中立原則與揭露</h2>
+      <div class="acc-list">
+        <div><button class="tog" data-tog aria-expanded="false">我們的中立原則<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <ul hidden>
+            <li>不排名、不標示哪個方案比較好、不提供買賣建議。</li>
+            <li>所有方案用同一組欄位並排，順序固定，不依報酬排序。</li>
+            <li>正反證據都列出，標明來源和日期；不確定的地方會直接說。</li>
+          </ul></div>
+        <div><button class="tog" data-tog aria-expanded="false">我們怎麼賺錢<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <ul hidden>
+            <li>付費版訂閱、企業員工福利方案。</li>
+            <li>我們<b>不收</b>金融機構的導流費或開戶分潤、不接受商品置入、不販售使用者資料。</li>
+          </ul></div>
+        <div><button class="tog" data-tog aria-expanded="false">AI 的使用方式<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <ul hidden>
+            <li>AI 負責白話解釋與判斷輔助，不推測價格走勢。</li>
+            <li>AI 可能出錯，重要決定請再向機構查證。</li>
+          </ul></div>
+        <div><button class="tog" data-tog aria-expanded="false">資料來源<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <ul hidden id="srcList"></ul></div>
+        <div><button class="tog" data-tog aria-expanded="false">聲明<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <p hidden>本工具僅提供資訊整理與解釋，不構成投資建議。此為系統雛形，所有數字均為示意。</p></div>
+      </div>
+    </section>
+
+    <section class="card demo" style="padding-top:4px;padding-bottom:4px">
+      <button class="tog" data-tog aria-expanded="false"><b>雛形測試工具</b><span class="label">正式版不會有</span>
+        <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div hidden>
+        <div class="row"><span>模擬「基金」資料過期</span><button class="btn" id="toggleStale">切換</button></div>
+        <div class="row"><span>重設今日 AI 次數</span><button class="btn" id="resetQuota">重設</button></div>
+        <div class="row"><span>再看一次首次說明</span><button class="btn" id="showOnb">開啟</button></div>
+        <div class="row"><span>清除所有雛形資料</span><button class="btn" id="resetAll">清除</button></div>
+      </div>
+    </section>
+
+    <div data-risk="general"></div>
+  </main>
+</div>
+
+<nav class="tabs" role="tablist" aria-label="主要分頁">
+  <div class="inner">
+    <button role="tab" data-tab="compare" aria-selected="true">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>比較</button>
+    <button role="tab" data-tab="ai" aria-selected="false">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>問 AI</button>
+    <button role="tab" data-tab="me" aria-selected="false">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>我的</button>
+  </div>
+</nav>
+
+<!-- 欄位解釋面板 -->
+<div class="overlay" id="sheetBg" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button class="close" id="sheetClose" aria-label="關閉">×</button>
+    <h3 id="sheetTitle"></h3>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- 首次說明 -->
+<div class="overlay center" id="onb" aria-hidden="true">
+  <div class="sheet onb" role="dialog" aria-modal="true" aria-labelledby="onbTitle">
+    <h3 id="onbTitle">開始之前，三件事</h3>
+    <ol>
+      <li>輸入每月能存的金額，就能看到你現在能做哪些方案。</li>
+      <li>我們只比較和解釋，<b>不排名、不告訴你該買什麼</b>。</li>
+      <li>部分內容由 AI 產生，可能出錯；所有數字都附來源和日期。</li>
+    </ol>
+    <button class="btn solid" id="onbOk" style="width:100%">知道了，開始使用</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   圖示（線性 SVG，同一套筆畫）
+   ========================================================= */
+const ICON = {
+  chev:  '<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  lock:  '<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  check: '<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
+  dash:  '<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>',
+};
+
+/* =========================================================
+   資料層（正式版由 /api/instruments、/api/ladder、/api/glossary 提供）
+   ========================================================= */
+const TODAY = new Date('2026-12-03T12:00:00+08:00');
+const STALE_DAYS = 45;
+
+// 三項提醒：短句永遠顯示，完整說明點開
+const RISK = {
+  ret:  { s: '報酬不保證',               full: '報酬不保證，過去表現不代表未來。' },
+  infl: { s: '通膨會侵蝕購買力',         full: '通膨會侵蝕購買力：利率低於通膨時，錢放著實質上會變少。' },
+  cost: { s: '提前贖回或解約可能有成本', full: '提前贖回或解約可能有成本（手續費、利息打折、買賣價差）。' },
+};
+const RISK_ORDER = {           // 依情境把最相關的一項放第一
+  general: ['ret', 'infl', 'cost'],
+  compare: ['ret', 'infl', 'cost'],
+  odd: ['ret', 'cost', 'infl'], etf: ['ret', 'cost', 'infl'], fund: ['cost', 'ret', 'infl'],
+  gold: ['ret', 'cost', 'infl'], td: ['infl', 'cost', 'ret'],
+};
+
+const FIELDS = [
+  { key: 'minText', label: '門檻' },
+  { key: 'cost',    label: '成本' },
+  { key: 'vol',     label: '本金會不會波動' },
+  { key: 'liquid',  label: '能不能隨時拿回' },
+  { key: 'time',    label: '管理時間' },
+];
+
+// 固定順序（display_order），不提供任何排序
+const INSTRUMENTS = [
+  { id: 'odd', name: '零股定期定額', min: 100, updated: '2026-12-01',
+    intro: '台股一張是 1,000 股，零股是不到一張的買法，可以只買幾股，每月固定金額自動買進。',
+    minText: '每月約 100 元起（依券商）',
+    cost: '手續費約 0.1425%（有最低收費），賣出另有證交稅',
+    vol: '會。股價每天變動，可能賺也可能賠',
+    liquid: '交易日可賣出，約 2 個營業日入帳',
+    time: '中～高。買個股需要自己了解公司',
+    sources: ['各券商定期定額公告（示意）', '臺灣證券交易所'] },
+  { id: 'etf', name: 'ETF 定期定額', min: 100, updated: '2026-12-01',
+    intro: 'ETF 是在股市買賣的一籃子股票或債券，多數追蹤某個指數，買一份就分散到很多標的。',
+    minText: '每月約 100～1,000 元起（依券商）',
+    cost: '買賣手續費，加上每年內扣的管理費、保管費',
+    vol: '會。跟著所追蹤的指數漲跌',
+    liquid: '交易日可賣出，約 2 個營業日入帳',
+    time: '低。定期扣款，偶爾檢視即可',
+    sources: ['各券商定期定額公告（示意）', '各投信 ETF 公開說明書'] },
+  { id: 'fund', name: '基金定期定額', min: 100, updated: '2026-11-28',
+    intro: '把錢交給基金公司，由經理人集中投資。每月固定金額申購，一天一個淨值。',
+    minText: '每月約 100～3,000 元起（依平台）',
+    cost: '申購手續費約 0～3%，加上每年內扣的經理費、保管費',
+    vol: '會。依基金投資內容而定',
+    liquid: '可贖回，通常約 3～7 個營業日入帳',
+    time: '低～中。需要定期檢視基金表現與費用',
+    sources: ['境外基金資訊觀測站', '各基金平台費率公告（示意）'] },
+  { id: 'gold', name: '黃金存摺定期定額', min: 3000, updated: '2026-12-02',
+    intro: '在銀行開黃金存摺，用新台幣買黃金記在帳上，不用拿實體黃金。',
+    minText: '每月約 3,000 元起（依銀行）',
+    cost: '買價和賣價之間的價差；部分銀行有帳戶管理費',
+    vol: '會。跟著金價與匯率變動，沒有利息',
+    liquid: '銀行營業時間可回售，當天或隔天入帳',
+    time: '低',
+    sources: ['各銀行黃金存摺牌價與規定（示意）'] },
+  { id: 'td', name: '定存', min: 10000, updated: '2026-12-02',
+    intro: '把一筆錢存在銀行一段固定時間，到期領回本金和約定的利息。',
+    minText: '約 10,000 元起（依銀行）',
+    cost: '通常沒有手續費',
+    vol: '不會。本金固定，存款保險保障每家銀行最高 300 萬',
+    liquid: '可提前解約，但利息會打折',
+    time: '很低',
+    sources: ['各銀行牌告利率（示意）', '中央存款保險公司'] },
+];
+
+const LADDER = [
+  { amt: 100,   label: '每月約 100～1,000 元', items: '零股定期定額、ETF 定期定額、基金定期定額',
+    more: '三者都是小額就能開始、本金會波動的工具；差別在買賣方式、費用和需要花的時間。' },
+  { amt: 3000,  label: '約 3,000 元',          items: '可以多做：黃金存摺定期定額',
+    more: '黃金沒有利息，價值看金價與匯率；買賣之間有價差。' },
+  { amt: 10000, label: '約 1 萬元',            items: '可以多做：定存',
+    more: '本金不波動、有固定利息，但利息可能追不上通膨，提前解約利息打折。' },
+  { amt: 50000, label: '數萬元',               items: '可以多做：海外債券',
+    more: '借錢給外國政府或公司，定期領利息。門檻通常要數萬元以上，有匯率風險，價格也會隨利率變動。' },
+];
+
+const GLOSSARY = {
+  '門檻':       { def: '最少要投入多少錢才能開始。', ana: '像健身房的入會費，付得出才進得去。', why: '門檻低不代表比較好，只代表你現在做得到。' },
+  '成本':       { def: '持有或買賣這個工具要付的費用。有的買賣時付一次（手續費），有的每年從資產裡自動扣（內扣費用）。', ana: '內扣費用像手機月租費，每個月自動扣，不容易注意到。', why: '長時間下來，費用差一點點，累積起來可能差很多。' },
+  '本金會不會波動': { def: '你放進去的錢，價值會不會上下變動。', ana: '像搭電梯，可能上也可能下，未必停在你想要的樓層。', why: '會波動的工具，在你急需用錢那天，可能剛好是虧損的時候。' },
+  '能不能隨時拿回': { def: '需要用錢時，多快能變回現金，拿回來會不會有損失。', ana: '像存在撲滿和存在保險箱的差別：一個打破就有，一個要等開箱時間。', why: '如果這筆錢可能隨時要用，這一欄要特別注意。' },
+  '管理時間':    { def: '你需要花多少時間研究和照顧它。', ana: '像養植物，有的偶爾澆水就好，有的要天天照顧。', why: '時間少的人，可以把這一欄當成自己的限制條件之一。' },
+};
+
+/* =========================================================
+   狀態（正式版：金額在裝置端，其餘由後端依帳號管理）
+   ========================================================= */
+const LS = {
+  get: (k, d) => { try { const v = localStorage.getItem('fa.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set: (k, v) => localStorage.setItem('fa.' + k, JSON.stringify(v)),
+};
+const state = {
+  amount: LS.get('amount', 1000),
+  view: LS.get('view', 'card'),
+  plan: LS.get('plan', 'free'),            // free | pro | ent
+  staleDemo: LS.get('staleDemo', false),
+  aiMode: 'explain',
+};
+const OPEN = new Set();                    // 記住展開中的方案卡與階梯（金額變動重畫時不收合）
+const LIMIT = { free: 5, pro: 30, ent: 30 };
+const twDate = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+const quotaKey = () => 'quota.' + twDate();
+const used = () => LS.get(quotaKey(), 0);
+const left = () => Math.max(0, LIMIT[state.plan] - used());
+const isPaid = () => state.plan !== 'free';
+
+const $ = s => document.querySelector(s);
+const fmt = n => n.toLocaleString('zh-TW');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const daysSince = d => Math.floor((TODAY - new Date(d + 'T00:00:00+08:00')) / 86400000);
+const updatedOf = i => (state.staleDemo && i.id === 'fund') ? '2026-09-15' : i.updated;
+const isStale = i => daysSince(updatedOf(i)) > STALE_DAYS;
+
+function riskHTML(ctx = 'general') {
+  const order = RISK_ORDER[ctx] || RISK_ORDER.general;
+  return `<div class="risk"><div class="risk-row"><b>提醒</b>${order.map(k => `<span class="rk">${RISK[k].s}</span>`).join('')}</div>
+    <button class="link" data-tog aria-expanded="false">看說明</button>
+    <ul hidden>${order.map(k => '<li>' + RISK[k].full + '</li>').join('')}</ul></div>`;
+}
+document.querySelectorAll('[data-risk]').forEach(el => el.outerHTML = riskHTML(el.dataset.risk));
+
+/* 通用展開：[data-tog] 按鈕控制緊接在後的元素 */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tog]'); if (!t) return;
+  const body = t.nextElementSibling; if (!body) return;
+  const open = body.hidden;
+  // 支持與反對證據一起開合，維持相同視覺份量
+  const group = t.hasAttribute('data-pair') ? t.closest('.evid').querySelectorAll('[data-pair]') : [t];
+  group.forEach(b => { b.nextElementSibling.hidden = !open; b.setAttribute('aria-expanded', open); });
+  if (t.dataset.tog) open ? OPEN.add(t.dataset.tog) : OPEN.delete(t.dataset.tog);
+});
+
+/* =========================================================
+   1. 比較：金額、方案、階梯
+   ========================================================= */
+const amountEl = $('#amount');
+function setAmount(v) {
+  state.amount = Math.max(0, parseInt(String(v).replace(/\D/g, ''), 10) || 0);
+  LS.set('amount', state.amount);
+  renderCompare();
+}
+amountEl.addEventListener('input', () => {
+  const digits = amountEl.value.replace(/\D/g, '');
+  amountEl.value = digits ? fmt(parseInt(digits, 10)) : '';
+  setAmount(digits);
+});
+document.querySelectorAll('[data-amt]').forEach(b => b.addEventListener('click', () => {
+  amountEl.value = fmt(+b.dataset.amt); setAmount(b.dataset.amt);
+}));
+
+function renderCompare() {
+  const amt = state.amount;
+  $('#amountHint').textContent = amt === 0 ? '輸入金額，就能看到現在能做哪些方案。'
+    : amt < 100 ? '每月約 100 元就能開始第一階。' : '';
+  const can = INSTRUMENTS.filter(i => amt >= i.min).length;
+  $('#canCount').textContent = `現在可做 ${can} / ${INSTRUMENTS.length} 項`;
+
+  $('#modeCard').setAttribute('aria-pressed', state.view === 'card');
+  $('#modeTable').setAttribute('aria-pressed', state.view === 'table');
+
+  const statusOf = i => amt >= i.min
+    ? '<span class="status can">現在可做</span>'
+    : `<span class="status cannot">還差 ${fmt(i.min - amt)} 元</span>`;
+  const staleOf = i => isStale(i) ? '<span class="status stale">資料可能過時</span>' : '';
+  const qBtn = f => `<button class="q" data-field="${f}" aria-label="解釋「${f}」">?</button>`;
+
+  if (state.view === 'card') {
+    $('#plans').innerHTML = INSTRUMENTS.map(i => {
+      const key = 'plan:' + i.id, open = OPEN.has(key);
+      return `
+      <div class="plan ${amt >= i.min ? '' : 'locked'}">
+        <button class="tog" data-tog="${key}" aria-expanded="${open}">
+          <span class="pname">${i.name}</span><span class="tags">${statusOf(i)}${staleOf(i)}</span>${ICON.chev}</button>
+        <div class="plan-body" ${open ? '' : 'hidden'}>
+          <p class="intro">${i.intro}</p>
+          <dl>${FIELDS.map(f => `<dt>${f.label}${qBtn(f.label)}</dt><dd>${i[f.key]}</dd>`).join('')}</dl>
+          <div class="src">來源：${i.sources.join('、')}｜資料日期：${updatedOf(i)}</div>
+        </div>
+      </div>`; }).join('');
+  } else {
+    $('#plans').innerHTML = `<div class="table-wrap"><table>
+      <thead><tr><th>欄位</th>${INSTRUMENTS.map(i => `<th>${i.name}<br>${statusOf(i)}${staleOf(i)}</th>`).join('')}</tr></thead>
+      <tbody>${FIELDS.map(f => `<tr><td>${f.label} ${qBtn(f.label)}</td>${INSTRUMENTS.map(i =>
+        `<td class="${amt >= i.min ? '' : 'locked'}">${i[f.key]}</td>`).join('')}</tr>`).join('')}
+      <tr><td>來源</td>${INSTRUMENTS.map(i => `<td class="small">${i.sources.join('、')}</td>`).join('')}</tr>
+      <tr><td>資料日期</td>${INSTRUMENTS.map(i => `<td class="small">${updatedOf(i)}</td>`).join('')}</tr>
+      </tbody></table></div>
+      <p class="label">表格可左右滑動</p>`;
+  }
+
+  let idx = -1;
+  LADDER.forEach((s, k) => { if (amt >= s.amt) idx = k; });
+  $('#ladder').innerHTML = LADDER.map((s, k) => {
+    const cls = k <= idx ? 'reached' : (k === idx + 1 ? 'next' : '');
+    const here = k === idx ? '<span class="here">你在這裡</span>' : '';
+    const gap = k === idx + 1 ? `<span class="gap">${idx === -1 ? '下一步：' : ''}再多 ${fmt(s.amt - amt)} 元可以多做這一階</span>` : '';
+    const key = 'lad:' + k, open = OPEN.has(key);
+    return `<li class="${cls}"><button class="tog" data-tog="${key}" aria-expanded="${open}">
+        <span class="lv-txt"><b>${s.label}${here}</b>${gap}</span>${ICON.chev}</button>
+      <div class="more" ${open ? '' : 'hidden'}><b>${s.items}</b><br>${s.more}</div></li>`;
+  }).join('');
+
+  $('#srcList').innerHTML = INSTRUMENTS.map(i => `<li>${i.name}：${i.sources.join('、')}（${updatedOf(i)}）</li>`).join('');
+}
+
+$('#modeCard').onclick = () => { state.view = 'card'; LS.set('view', 'card'); renderCompare(); };
+$('#modeTable').onclick = () => { state.view = 'table'; LS.set('view', 'table'); renderCompare(); };
+
+$('#plans').addEventListener('click', e => {
+  const q = e.target.closest('.q');
+  if (q) openGlossary(q.dataset.field);
+});
+
+/* 欄位解釋面板 */
+const sheetBg = $('#sheetBg');
+function openGlossary(f) {
+  const g = GLOSSARY[f];
+  $('#sheetTitle').textContent = '「' + f + '」是什麼意思？';
+  $('#sheetBody').innerHTML = `
+    <div class="part"><b>定義</b>${g.def}</div>
+    <div class="part"><b>比喻</b>${g.ana}</div>
+    <div class="part"><b>為什麼這欄對你重要</b>${g.why}</div>
+    <p class="label">預先寫好的解釋，不扣 AI 次數｜資料日期：2026-12-01</p>
+    <button class="btn" id="askMore" data-f="${f}">還是不懂？問 AI</button>
+    ${riskHTML()}`;
+  sheetBg.classList.add('open'); sheetBg.setAttribute('aria-hidden', 'false');
+  $('#sheetClose').focus();
+}
+function closeSheet() { sheetBg.classList.remove('open'); sheetBg.setAttribute('aria-hidden', 'true'); }
+$('#sheetClose').onclick = closeSheet;
+sheetBg.addEventListener('click', e => {
+  if (e.target === sheetBg) return closeSheet();
+  const b = e.target.closest('#askMore');
+  if (b) { closeSheet(); switchTab('ai'); setAiMode('explain'); ask(`可以再多解釋「${b.dataset.f}」嗎？`); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+$('#toDecompose').onclick = () => { switchTab('ai'); setAiMode('decompose'); };
+
+/* =========================================================
+   2. AI 助手（雛形：關鍵字比對預設回答；正式版呼叫 /api/ai/*）
+   ========================================================= */
+const EXPLAIN = [
+  { keys: [['etf', '基金']], q: 'ETF 跟基金差在哪？', ctx: 'fund', minAmt: 0, html:
+    `<p>兩者都是「把錢集合起來買一籃子東西」，差在怎麼買、怎麼管、費用多少。</p>
+     <h4>ETF</h4><ul><li>在股市買賣，價格盤中即時變動</li><li>多數追蹤指數，內扣費用通常較低</li></ul>
+     <h4>主動型基金</h4><ul><li>向基金公司或平台申購，一天一個淨值</li><li>經理人挑選標的，費用通常較高</li></ul>
+     <h4>兩者都可能遇到</h4><ul><li>本金會波動；費用較低不等於報酬較高，經理人選股也未必勝過指數</li></ul>` },
+  { keys: [['定存', '黃金']], q: '黃金存摺跟定存差在哪？', ctx: 'td', minAmt: 3000, html:
+    `<h4>定存</h4><ul><li>本金不波動，有固定利息</li><li>提前解約利息打折</li></ul>
+     <h4>黃金存摺</h4><ul><li>沒有利息，價值跟著金價與匯率變動</li><li>買賣之間有價差，短期進出可能吃掉成本</li></ul>
+     <h4>兩者都可能遇到</h4><ul><li>定存利息可能追不上通膨；黃金也曾長時間停滯或下跌</li></ul>` },
+  { keys: [['大盤'], ['指數']], q: '什麼是大盤和指數？', ctx: 'etf', minAmt: 0, html:
+    `<p><b>指數</b>是把一群股票的價格綜合成一個數字，用來看整體漲跌，像全班的平均分數。</p>
+     <p><b>大盤</b>在台灣通常指「加權股價指數」，代表整個上市股票市場。</p>
+     <p>新聞說「大盤漲 1%」是平均概念，不代表每一檔都漲。</p>` },
+  { keys: [['零股']], q: '零股是什麼？', ctx: 'odd', minAmt: 0, html:
+    `<p>台股一張是 1,000 股，<b>零股</b>是不到一張的買法，可以只買幾股。</p>
+     <ul><li>小額就能開始、可以分批買</li><li>成交量較小，價格可能和整張略有差距</li><li>手續費有最低收費，金額太小時比例會變高</li></ul>` },
+  { keys: [['通膨']], q: '通膨跟存錢有什麼關係？', ctx: 'td', minAmt: 0, html:
+    `<p>通膨是東西變貴的速度。如果一年物價漲 2%，存款利息只有 1.5%，數字變多了，但能買的東西變少了。</p>
+     <p>「本金不會少」和「購買力不會少」是兩件事。</p>` },
+  { keys: [['債']], q: '債券、公債是什麼？', ctx: 'general', minAmt: 10000, html:
+    `<p>債券是借錢給政府或公司，對方定期付利息、到期還本金。<b>公債</b>是借給政府。</p>
+     <ul><li>利率變動會讓債券價格漲跌，借款方也可能還不出錢</li><li>海外債券門檻通常要數萬元以上，還有匯率風險</li></ul>` },
+  { keys: [['財報']], q: '財報要看什麼？', ctx: 'odd', minAmt: 0, html:
+    `<p>財報是公司的成績單，最基本三張：</p>
+     <ul><li>損益表：這段時間賺多少、花多少</li><li>資產負債表：有什麼、欠什麼</li><li>現金流量表：實際進出多少現金</li></ul>
+     <p>買 ETF 或基金不見得要自己看財報；買個股就比較需要。</p>` },
+  { keys: [['門檻']], q: '', ctx: 'general', minAmt: 99999999, html: '<p>「門檻」是最少要投入多少錢才能開始。門檻低只代表你現在做得到，不代表比較適合你。比較時可以一起看成本、本金會不會波動和能不能隨時拿回。</p>' },
+  { keys: [['成本'], ['內扣'], ['手續費']], q: '', ctx: 'fund', minAmt: 99999999, html: '<p>成本分兩種：買賣時付一次的<b>手續費</b>，和每年從資產自動扣掉的<b>內扣費用</b>（例如基金經理費）。內扣費用不會出現在帳單上，但會讓你的資產每年少一點。舉例：一年 1.5% 的內扣費用，等於 10,000 元每年約少 150 元。</p>' },
+  { keys: [['波動']], q: '', ctx: 'general', minAmt: 99999999, html: '<p>「本金會不會波動」是問你放進去的錢會不會漲跌。答案是「會」，就表示你放進去的錢，價值每天可能變多或變少。想想看：如果這筆錢半年內可能要用，剛好遇到下跌時你是否必須賣出？</p>' },
+  { keys: [['拿回'], ['贖回'], ['解約']], q: '', ctx: 'td', minAmt: 99999999, html: '<p>「能不能隨時拿回」看兩件事：多快能變回現金，以及提早拿回要付什麼代價。例如股票、ETF 約 2 個營業日入帳；基金贖回約 3～7 個營業日；定存提前解約利息會打折。</p>' },
+  { keys: [['管理時間']], q: '', ctx: 'general', minAmt: 99999999, html: '<p>「管理時間」是你需要花多少時間研究和照顧它。定期扣款的 ETF 或定存幾乎不用管；自己挑個股就需要花時間了解公司。</p>' },
+];
+const BUY_WHICH = /(該買|買哪|推薦|哪個好|哪個比較好|選哪|要不要買|可以買嗎)/;
+const SCOPE = /(錢|存|投資|股|基金|etf|黃金|定存|債|利率|利息|通膨|報酬|風險|手續費|理財|比特幣|加密|保險|匯率|費用|淨值|指數|大盤|財報|門檻|波動|贖回|解約|拿回|管理)/i;
+
+const DECOMPOSE = [
+  { q: '不要買股票，買黃金和比特幣', ctx: 'gold', fraud: false,
+    claim: ['股票不值得買', '黃金和比特幣比股票好'],
+    assume: ['說話的人知道接下來哪個會漲', '黃金和比特幣適合「你」的情況與用錢時間'],
+    pro: ['黃金常被視為避險資產，部分時期表現好過股市（世界黃金協會，歷年資料）', '比特幣過去某些期間漲幅很大（公開交易所歷史價格）'],
+    con: ['黃金沒有利息，也曾長時間下跌或停滯（世界黃金協會，歷年資料）', '比特幣曾在一年內跌超過 70%（公開交易所歷史價格）', '比特幣不受存款保險保障，也有交易所倒閉的風險（金管會提醒）'] },
+  { q: '存 ETF 就對了，放著不用管', ctx: 'etf', fraud: false,
+    claim: ['ETF 適合所有人', '買了以後不需要再看'],
+    assume: ['所有 ETF 都差不多', '長期只會往上'],
+    pro: ['追蹤大盤的 ETF 分散在很多公司，單一公司出事影響較小（各投信公開說明書）', '定期定額不必挑時間點，管理時間較低'],
+    con: ['ETF 種類很多，有的集中在單一產業或使用槓桿，風險差很大（各投信公開說明書）', '指數也曾經下跌後花好幾年才回到原點（臺灣證券交易所歷史資料）', '內扣費用每年都在扣，仍需要偶爾檢視'] },
+  { q: '老師說加入群組跟單，保證月賺 10%', ctx: 'general', fraud: true,
+    claim: ['跟著老師操作就能賺錢', '每月可以穩定獲利 10%'],
+    assume: ['有人能保證報酬', '老師沒有從你身上賺錢'],
+    pro: ['目前找不到可靠證據支持「保證月賺 10%」'],
+    con: ['合法金融商品不能保證報酬；月賺 10% 換算一年超過 200%，遠高於一般市場水準', '「加入群組、老師帶單、保證獲利」是常見投資詐騙手法（165 全民防騙網）', '對方可能從會費、介紹費或讓你買特定商品中獲利'] },
+];
+// 不單獨比對「保證」，避免「報酬不保證」這類產品用語誤觸
+const FRAUD = /(保證(獲利|賺|報酬|收益|月|年|翻倍)|穩賺|老師|群組|帶單|跟單|月賺|日賺|飆股|內線|穩定獲利)/;
+// 詐騙提醒是安全功能：所有方案都完整顯示，不做付費預告
+const FRAUD_HTML = `<div class="fraud"><b>這句話有常見投資詐騙的特徵</b>
+    <ul><li>保證獲利或保證報酬</li><li>要你加入群組、跟著老師操作</li><li>報酬率遠高於一般市場</li></ul>
+    有疑慮可撥打 <b>165 反詐騙專線</b> 查證。</div>`;
+const CHECKS = ['說這句話的人是誰？他有沒有從中得利的可能？', '這筆錢多久內會用到？', '如果跌了一半，你撐得住、不用被迫賣出嗎？', '你能用自己的話說出它為什麼會漲、什麼情況會跌嗎？', '如果只是怕錯過，可以先等一週再決定。'];
+
+// 付費版預告：只露標題，細節模糊
+const PRO_PERKS = [
+  { t: '拆解任何一句話',          d: '貼上親友說的話，五段拆開' },
+  { t: '正反證據附來源',          d: '支持與反對等量列出' },
+  { t: '較深入的回答・每日 30 次', d: '使用較強的 AI 模型' },
+];
+
+const chat = $('#chat');
+const askEl = $('#ask');
+
+function setAiMode(m) {
+  state.aiMode = m;
+  $('#mExplain').setAttribute('aria-pressed', m === 'explain');
+  $('#mDecompose').setAttribute('aria-pressed', m === 'decompose');
+  askEl.placeholder = m === 'explain' ? '問名詞或差異' : '貼上聽到的一句話';
+  renderPresets();
+  renderQuota();
+}
+$('#mExplain').onclick = () => setAiMode('explain');
+$('#mDecompose').onclick = () => setAiMode('decompose');
+
+function renderPresets() {
+  let list;
+  if (state.aiMode === 'explain') {   // 依金額動態挑選預設問題
+    list = EXPLAIN.filter(x => x.q && state.amount >= x.minAmt).slice(0, 3).map(x => ({ label: x.q, q: x.q }));
+    list.push({ label: '直接告訴我該買哪個', q: '直接告訴我該買哪個' });
+  } else {
+    list = DECOMPOSE.map((d, k) => ({ label: '「' + d.q + '」', q: d.q,
+      tag: isPaid() ? '' : (k === FREE_EXAMPLE ? '<span class="ex-tag">免費</span> ' : ICON.lock + ' ') }));
+  }
+  $('#presets').innerHTML = list.map(p => `<button class="chip" data-q="${esc(p.q)}">${p.tag || ''}${esc(p.label)}</button>`).join('');
+}
+$('#presets').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) ask(b.dataset.q); });
+
+function teaserHTML() {
+  return `<div class="teaser"><button class="tog" data-tog aria-expanded="false">
+      <span class="pro-tag">付費版</span>還多了什麼？${ICON.chev}</button>
+    <div hidden><ul class="lock-list">${PRO_PERKS.map(p =>
+      `<li>${ICON.lock}<span>${p.t}</span><span class="blur-txt" aria-hidden="true">${p.d}</span></li>`).join('')}</ul>
+      <button class="btn pro wide" data-goto-plans style="margin:0 0 12px">看付費版方案</button></div></div>`;
+}
+
+function tiersHTML() {
+  const li = (on, t) => `<li class="${on ? '' : 'off'}">${on ? ICON.check : ICON.dash}<span>${t}</span></li>`;
+  return `<div class="tier-card"><div class="tier-h">免費版</div><ul>
+      ${li(1, '方案比較、門檻階梯')}${li(1, '欄位白話解釋')}${li(1, '詐騙提醒與 165')}${li(1, 'AI 簡短回答・每日 5 次')}${li(1, '拆解一句話：1 則完整範例')}${li(0, '其他範例與自訂句子：預覽')}</ul></div>
+    <div class="tier-card p"><div class="tier-h">付費版</div><ul>
+      ${li(1, '免費版全部功能')}${li(1, '較強 AI・回答較深入')}${li(1, '每日 30 次')}${li(1, '拆解任何一句話')}${li(1, '正反證據附來源、可存的檢查清單')}</ul></div>`;
+}
+
+function renderQuota() {
+  const l = left();
+  document.body.classList.toggle('paid', isPaid());
+  $('#left').textContent = l;
+  $('#last1').textContent = l === 1 ? '（最後 1 次）' : '';
+  $('#meLeft').textContent = l + ' / ' + LIMIT[state.plan];
+  const name = { free: '免費版', pro: '付費版', ent: '企業方案' }[state.plan];
+  $('#aiTier').textContent = isPaid() ? name + '・較深入的回答' : '免費版・簡短回答';
+  $('#planPill').textContent = name;
+  $('#mePlan').textContent = name;
+  $('#modeLock').innerHTML = isPaid() ? '' : ICON.lock;
+  $('#teaser').innerHTML = isPaid() ? '' : teaserHTML();
+  $('#tiers').innerHTML = tiersHTML();
+  const tp = $('#togglePro');
+  tp.textContent = state.plan === 'free' ? '改用付費版（雛形模擬，不會收費）' : '改回免費版（雛形模擬）';
+  tp.className = state.plan === 'free' ? 'btn pro wide' : 'btn wide';
+  $('#send').disabled = l === 0;
+  $('#paywall').innerHTML = l === 0 ? `<div class="paywall"><b>今天的 AI 次數用完了</b>
+    <div class="small">比較、階梯、欄位解釋都還能繼續用・台灣時間 00:00 重置</div>
+    ${isPaid() ? '<div style="height:10px"></div>' : `<button class="tog" data-tog aria-expanded="false"><span class="pro-tag">付費版</span>每日 30 次${ICON.chev}</button>
+    <ul hidden><li>使用較強的 AI，回答較深入，可以拆解任何一句話。</li><li>越強的 AI 每次回答成本越高，付費是反映使用成本。</li><li>公司有員工福利方案的話，可以到「我的」輸入公司代碼。</li></ul>`}</div>` : '';
+}
+
+function addMsg(cls, html) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls; d.innerHTML = html; chat.appendChild(d);
+  d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  return d;
+}
+// 每則回答固定附：AI 揭露、不確定性、資料日期、三項提醒
+const footer = ctx => `<div class="meta"><span class="ai-badge">由 AI 產生</span>一般性說明，可能出錯，以機構公告為準｜資料日期 2026-12-01</div>${riskHTML(ctx)}
+  <div class="fb"><button data-fb="ok">看懂了</button><button data-fb="no">還是不懂</button></div>`;
+chat.addEventListener('click', e => {
+  const b = e.target.closest('[data-fb]'); if (!b) return;
+  b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  if (b.dataset.fb === 'no' && !b.dataset.done) {
+    b.dataset.done = 1;
+    addMsg('sys', '謝謝回饋。可以換個方式問，例如「用生活例子解釋」，或點比較頁欄位旁的「?」。');
+  }
+});
+chat.addEventListener('change', e => {
+  const c = e.target.closest('.check input'); if (!c) return;
+  const saved = LS.get('checks', {}); saved[c.dataset.k] = c.checked; LS.set('checks', saved);
+});
+
+function matchExplain(t) {
+  const low = t.toLowerCase();
+  return EXPLAIN.find(x => x.keys.some(group => group.length > 1 && group.every(k => low.includes(k))))
+      || EXPLAIN.find(x => x.keys.some(group => group.every(k => low.includes(k))));
+}
+
+/* 拆解一句話 mode：'paid' 完整 / 'free' 免費版的那一則完整範例 / 'preview' 免費版預覽（主張看得到；其餘四段標題可見、內容模糊，支持與反對同等處理） */
+const FREE_EXAMPLE = 0;   // DECOMPOSE 中免費開放完整內容的範例
+function decomposeHTML(d, input, mode) {
+  const preview = mode === 'preview';
+  const li = a => '<ul>' + a.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+  const saved = LS.get('checks', {});
+  const checks = CHECKS.map((c, k) => {
+    const key = (d ? d.q : 'custom') + '#' + k;
+    return `<label><input type="checkbox" data-k="${esc(key)}" ${saved[key] ? 'checked' : ''}>${c}</label>`;
+  }).join('');
+  const PEND = ['雛形無法即時查證；正式版會由 AI 依資料庫整理並附來源'];
+  const sec = {
+    claim:  d ? li(d.claim)  : `<ul><li>「${esc(input)}」</li></ul>`,
+    assume: d ? li(d.assume) : li(['說話的人知道接下來會怎麼走', '這個做法適合你的情況與用錢時間']),
+    pro:    d ? li(d.pro)    : li(PEND),
+    con:    d ? li(d.con)    : li(PEND),
+  };
+  const blk = (title, body, extra = '', pair = false) => preview
+    ? `<div class="blk lockd ${extra}"><div class="lk-h">${ICON.lock}${title}</div><div class="blur" aria-hidden="true">${body}</div></div>`
+    : `<div class="blk ${extra}"><button class="tog" data-tog ${pair ? 'data-pair' : ''} aria-expanded="false">${title}${ICON.chev}</button><div class="blk-body" hidden>${body}</div></div>`;
+  const head = { preview: '<span class="ex-tag">預覽</span> ', free: '<span class="ex-tag">免費完整範例</span> ', paid: '<span class="pro-tag">付費版</span> ' }[mode];
+  const fraud = (d ? d.fraud : FRAUD.test(input)) ? FRAUD_HTML : '';
+  const first = `<div class="blk"><button class="tog" data-tog aria-expanded="true">1. 這句話的主張${ICON.chev}</button><div class="blk-body">${sec.claim}</div></div>`;
+  const rest = blk('2. 隱含的假設', sec.assume)
+    + `<div class="evid">${blk('3. 支持的證據', sec.pro, '', true)}${blk('4. 反對的證據', sec.con, '', true)}</div>`
+    + blk('5. 決策前檢查', `<div>${checks}</div>`, 'check');
+  const tail = preview
+    ? `<div class="unlock"><div class="unlock-t">${ICON.lock}付費版可以看完整拆解</div>
+        <div class="small">假設、正反證據、決策前檢查，也能拆解你自己聽到的話</div>
+        <button class="btn pro wide" data-goto-plans>看付費版方案</button></div>`
+    : '<div class="final">看完之後，決定權在你。</div>' + (mode === 'free'
+      ? `<div class="unlock"><div class="unlock-t">${ICON.lock}其他範例和你自己聽到的話</div>
+          <div class="small">付費版可以拆解任何一句話</div>
+          <button class="btn pro wide" data-goto-plans>看付費版方案</button></div>` : '');
+  return `<div>${head}<b>拆解：「${esc(d ? d.q : input)}」</b></div>${fraud}${first}${rest}${tail}`;
+}
+
+let busy = false;
+function ask(raw) {
+  const t = raw.trim();
+  if (!t || busy) return;
+  const mode = state.aiMode;
+  const preset = mode === 'decompose' ? DECOMPOSE.find(d => d.q === t) : null;
+
+  // 輸入只是一個名詞（例如只打「ETF」）：引導改問白話解釋，不扣次數。含詐騙特徵時一律不攔，確保 165 會出現
+  const bareTerm = t.length <= 3 || /^[A-Za-z0-9 .&-]+$/.test(t) || INSTRUMENTS.some(i => i.name === t) || t in GLOSSARY;
+  if (mode === 'decompose' && !preset && !FRAUD.test(t) && bareTerm) {
+    addMsg('user', esc(t));
+    addMsg('sys', '這看起來是一個名詞。想知道它是什麼，切到「白話解釋」；想拆解，請貼上完整的一句話。');
+    return;
+  }
+  // 免費版的拆解：預覽，不扣次數；含詐騙特徵時改用詐騙範例（165 完整顯示）
+  if (mode === 'decompose' && !isPaid()) {
+    addMsg('user', esc(t));
+    const freeEx = DECOMPOSE[FREE_EXAMPLE];
+    const ex = preset || (FRAUD.test(t) ? DECOMPOSE.find(d => d.fraud) : freeEx);
+    const note = preset ? '' : `<p class="small">${ex === freeEx ? '自訂句子要付費版才能拆解，先看這則免費範例' : '自訂句子要付費版才能拆解，以下是類似範例的預覽'}</p>`;
+    addMsg('ai pro', note + decomposeHTML(ex, t, ex === freeEx ? 'free' : 'preview') + footer(ex.ctx));
+    return;
+  }
+  if (left() === 0) { renderQuota(); return; }
+
+  addMsg('user', esc(t));
+  busy = true; $('#send').disabled = true;
+  const typing = addMsg('ai', '<span class="typing">正在整理資料…</span>');
+
+  setTimeout(() => {
+    typing.remove(); busy = false;
+    let html, ctx = 'general', count = true, foot = true, cls = 'ai';
+    if (mode === 'decompose') {
+      html = decomposeHTML(preset, t, 'paid'); ctx = preset ? preset.ctx : 'general'; cls = 'ai pro';
+    } else if (BUY_WHICH.test(t)) {
+      html = `<p>哪一個比較適合，要看你自己的情況，這裡不會替你選。先檢查這三件事：</p>
+        <ul><li><b>這筆錢多久會用到？</b>半年內要用，就看「本金會不會波動」和「能不能隨時拿回」。</li>
+        <li><b>跌的時候你撐得住嗎？</b>想像帳面少了兩成，你會不會想全部賣掉。</li>
+        <li><b>你願意花多少時間管理？</b>對照「管理時間」那一欄。</li></ul>`;
+    } else {
+      const a = matchExplain(t);
+      if (a) {
+        html = a.html; ctx = a.ctx;
+        if (isPaid()) html += '<p class="small">（付費版：正式版會依你的金額與追問提供更完整的說明與來源。）</p>';
+      } else if (FRAUD.test(t)) {
+        html = '<p>聽到這類說法時，可以切到「拆解一句話」一步步檢查。這次不扣次數。</p>'; count = false;
+      } else if (!SCOPE.test(t)) {
+        html = '<p>我只回答存錢與理財工具相關的問題，這題不扣次數。</p>'; count = false; foot = false;
+      } else {
+        html = '<p>雛形中這題還沒有預設回答，這次不扣次數。可以試試上方的問題。</p>'; count = false; foot = false;
+      }
+    }
+    if (mode === 'explain' && FRAUD.test(t)) html = FRAUD_HTML + html;
+    if (count) LS.set(quotaKey(), used() + 1);
+    addMsg(cls, html + (foot ? footer(ctx) : ''));
+    renderQuota();
+  }, 650);
+}
+$('#send').onclick = () => { ask(askEl.value); askEl.value = ''; };
+askEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(askEl.value); askEl.value = ''; }
+});
+
+/* =========================================================
+   3. 我的：方案、企業、測試工具
+   ========================================================= */
+$('#togglePro').onclick = () => {
+  state.plan = state.plan === 'free' ? 'pro' : 'free'; LS.set('plan', state.plan);
+  $('#entMsg').innerHTML = ''; setAiMode(state.aiMode);
+};
+$('#entBtn').onclick = () => {
+  const code = $('#entCode').value.trim().toUpperCase();
+  if (code === 'DEMO2026') {
+    state.plan = 'ent'; LS.set('plan', 'ent');
+    $('#entMsg').innerHTML = '<div class="ok-msg">已驗證：示範公司股份有限公司。你現在可以免費使用付費版功能。</div>';
+  } else {
+    $('#entMsg').innerHTML = '<div class="err-msg">找不到這個公司代碼，請向公司福利窗口確認。</div>';
+  }
+  setAiMode(state.aiMode);
+};
+$('#toggleStale').onclick = () => { state.staleDemo = !state.staleDemo; LS.set('staleDemo', state.staleDemo); renderCompare(); };
+$('#resetQuota').onclick = () => { LS.set(quotaKey(), 0); renderQuota(); };
+$('#resetAll').onclick = () => {
+  Object.keys(localStorage).filter(k => k.startsWith('fa.')).forEach(k => localStorage.removeItem(k));
+  location.reload();
+};
+
+/* =========================================================
+   分頁與首次說明
+   ========================================================= */
+function switchTab(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-goto-disclose]')) { switchTab('me'); $('#disclosure').scrollIntoView(); }
+  if (e.target.closest('[data-goto-plans]')) { switchTab('me'); $('#plansCompare').scrollIntoView(); }
+});
+
+const onb = $('#onb');
+function showOnb() { onb.classList.add('open'); onb.setAttribute('aria-hidden', 'false'); $('#onbOk').focus(); }
+$('#onbOk').onclick = () => { onb.classList.remove('open'); onb.setAttribute('aria-hidden', 'true'); LS.set('onboarded', true); };
+$('#showOnb').onclick = showOnb;
+
+/* 初始化 */
+amountEl.value = state.amount ? fmt(state.amount) : '';
+renderCompare();
+setAiMode('explain');
+if (!LS.get('onboarded', false)) showOnb();
+</script>
+</body>
+</html>
