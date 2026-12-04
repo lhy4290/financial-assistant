@@ -1,0 +1,11 @@
+{
+  "name": "financial-assistant-prototype-tests",
+  "private": true,
+  "description": "以 jsdom 操作 index.html，檢查雛形的主要流程與中立規則",
+  "scripts": {
+    "test": "node ui.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}
